@@ -92,8 +92,13 @@ function side(it) { return centroidOf(it)[0] > ORIGIN[0] ? 'L' : 'R'; }
 const ROTOR_NAMES = /Fluxring|Magnet|Endbell|4520-Shaft|Motor Bell Pulley|Collar-8mm|C-Clip|Shaft Spacer/;
 const HIDDEN = /Stator-Plate|Magnet|_SOLID_|Stator-Pin|Shaft Spacer|C-Clip|x16x5-BRG|x19x6-BRG/;
 
+// Parts removed from the model entirely (no mesh, no mass, no collision).
+// 98320A150 = ring-grip quick-release pin (removed at the owner's request).
+const EXCLUDE = /^98320A150/;
+
 function classify(it) {
   const t = it.top, n = it.name;
+  if (EXCLUDE.test(t) || EXCLUDE.test(n)) return { skip: true };
   if (t.startsWith('T81P')) return { cat: 'wheel' + side(it), group: 'wheel' + side(it), hull: null };
   if (t.startsWith('Drive Assembly')) {
     if (/T81H/.test(n)) return { cat: 'hub' + side(it), group: 'wheel' + side(it), hull: null };
@@ -108,7 +113,6 @@ function classify(it) {
   if (t.startsWith('91259A804')) return { cat: 'fasteners', group: 'body', hull: 'postA' }; // weapon shoulder bolt head (top)
   if (t.startsWith('97135A250')) return { cat: 'fasteners', group: 'body', hull: 'bumper' };
   if (t.startsWith('Nut Bumper')) return { cat: 'bumper', group: 'body', hull: 'bumper' };
-  if (t.startsWith('98320A150')) return { cat: 'fasteners', group: 'body', hull: 'postB' }; // quick-release pin (top)
   if (t.startsWith('Weapon Assembly')) {
     if (/Horizontal Spinner/.test(n)) return { cat: 'weaponBar', group: 'weapon', hull: null };
     if (/^pulley/.test(n)) return { cat: 'weaponPulley', group: 'weapon', hull: null };
@@ -143,6 +147,7 @@ const wheelInfo = { L: null, R: null };
 for (const it of items) {
   const cls = classify(it);
   it.cls = cls;
+  if (cls.skip) continue;
   const src = it.mesh.attributes.position.array;
   const pos = new Float32Array(src.length);
   for (let i = 0; i < src.length; i += 3) { pos[i] = src[i] - ORIGIN[0]; pos[i + 1] = src[i + 1] - ORIGIN[1]; pos[i + 2] = src[i + 2] - ORIGIN[2]; }
@@ -172,7 +177,7 @@ for (const it of items) {
 }
 const weaponAxis = weaponPulleyS.map((s) => s / weaponPulleyV);
 for (const it of items) {
-  if (it.cls.group !== 'weapon') continue;
+  if (it.cls.skip || it.cls.group !== 'weapon') continue;
   const p = it.pos;
   for (let i = 0; i < p.length; i += 3) {
     const r = Math.hypot(p[i] - weaponAxis[0], p[i + 2] - weaponAxis[2]);
@@ -268,7 +273,7 @@ function creased(pos, idx, creaseDeg = 35) {
 const batches = new Map(); // key group|color -> {pos[], nrm[], idx[]}
 let trisIn = 0, trisOut = 0;
 for (const it of items) {
-  if (HIDDEN.test(it.name)) continue;
+  if (it.cls.skip || HIDDEN.test(it.name)) continue;
   const g = it.cls.group;
   const o = GROUP_ORIGIN[g] || (g.startsWith('wheel') ? null : [0, 0, 0]);
   let origin = o;

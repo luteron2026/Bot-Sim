@@ -115,7 +115,7 @@ that makes a combat robot behave like one is custom code that runs at a fixed **
   target mass (15 lb by default) is matched by scaling structural densities, by adding ballast
   at the CG, or not at all; you pick which.
 * **Collision shapes** are convex hulls of the real chassis, the nut bumper (front skid), the
-  shoulder-bolt head, and the quick-release pin. The weapon is a disc of the bar's true tip
+  and the shoulder-bolt head. The weapon is a disc of the bar's true tip
   radius (5.5"). The wheels are cylinders.
 * Rotor inertias are computed from the CAD: weapon bar + pulley + hardware ≈ 6.3·10⁻³ kg·m²
   (1069 g steel bar), plus the 4520 motor bell. Their spin-axis inertia is removed from the
@@ -198,7 +198,7 @@ else applies live.
 
 | Tab | Highlights |
 |---|---|
-| Robot & mass | target mass, how to match it, bar material (steel/Ti/Al/custom), every density and component mass, inverted-drive mode, QR-pin ring collision. Shows the computed CG, inertia, and weapon energy. |
+| Robot & mass | target mass, how to match it, bar material (steel/Ti/Al/custom), every density and component mass, inverted-drive mode. Shows the computed CG, inertia, and weapon energy. |
 | Drive train | KV, resistance, no-load current, rotor inertia, ratio, gear efficiency, wheel diameter, ESC limit, brake/coast, drag brake, complementary PWM, ramp, endpoints, thermal model |
 | Weapon | enable, KV, resistance, belt ratio and efficiency, ESC limit, soft start, coast/brake, spin direction, aero loss, bearing drag, tooth count, restitution, bite depth, impact angle, MOI override |
 | Battery | parallel/separate packs, S count, pack count, capacity, IR per cell, wiring resistance, start voltage, polarization, LVC |
@@ -249,7 +249,8 @@ node convert-step.mjs "/path/to/Horizontal Spinner Bot Full V3.STEP"
 
 This rewrites `assets/robot.json` (geometry, hulls, mass tables) and `assets/robot.bin`
 (decimated render mesh, ~127k triangles). Part classification is by part name, in
-`classify()` inside the script. If you rename parts or add new ones, update it there. The body
+`classify()` inside the script. Parts matching `EXCLUDE` are dropped entirely (currently the
+98320A150 ring-grip quick-release pin). If you rename parts or add new ones, update it there. The body
 frame is: origin at the axle midpoint, +Y up, +Z toward the weapon, +X the robot's left.
 
 ---

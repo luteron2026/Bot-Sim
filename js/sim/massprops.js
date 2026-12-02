@@ -108,13 +108,6 @@ export function buildCadSpec(asset, S) {
   colliders.push({ shape: 'hull', points: Float32Array.from(H.bumper), role: 'chassis', friction: S.physics.chassisFriction * 0.8, restitution: 0.15 });
   colliders.push({ shape: 'hull', points: Float32Array.from(H.postA), role: 'chassis', friction: 0.35, restitution: 0.15 });
   const bodyTop = Math.max(...H.body.filter((_, i) => i % 3 === 1));
-  if (r.qrRingCollides) colliders.push({ shape: 'hull', points: Float32Array.from(H.postB), role: 'chassis', friction: 0.35, restitution: 0.15 });
-  else {
-    // keep the pin body but trim the ring to the top plate height
-    const pts = [];
-    for (let i = 0; i < H.postB.length; i += 3) pts.push(H.postB[i], Math.min(H.postB[i + 1], bodyTop), H.postB[i + 2]);
-    colliders.push({ shape: 'hull', points: Float32Array.from(pts), role: 'chassis', friction: 0.35, restitution: 0.15 });
-  }
 
   const wheelR0 = S.drive.wheelDia / 2;
   // highest point of anything that can touch the floor when inverted (plates, bolt heads, pin)

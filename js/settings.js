@@ -35,7 +35,6 @@ const SECTIONS = [
       { k: 'mMisc', label: 'Wiring / connectors / receiver mass', unit: 'g', def: 60, min: 0, max: 500, step: 1, restart: true },
       { k: 'invertedDrive', label: 'Driving upside-down', type: 'select', def: 'full', restart: true, options: [['full', 'Fully invertible (wheels protrude top, per CAD)'], ['poor', 'Barely touches: drives very badly inverted'], ['none', 'Not invertible: wheels do not reach the floor']] },
       { k: 'poorInvertGrip', label: '"Drives badly" inverted wheel load factor', unit: '', def: 0.08, min: 0.005, max: 1, step: 0.005, restart: true, help: 'Only used with "Barely touches". Lower = the wheels carry less weight upside-down = worse driving.' },
-      { k: 'qrRingCollides', label: 'Quick-release pin ring sticks up (collides)', type: 'bool', def: false, restart: true, help: 'The ring-grip pin ring stands 0.5" above the wheel tops in the CAD. Real rings usually flop flat.' },
     ],
   },
   {
