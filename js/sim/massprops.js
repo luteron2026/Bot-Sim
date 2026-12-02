@@ -76,6 +76,9 @@ export function buildCadSpec(asset, S) {
   if (ballast > 0) { M += ballast; } // ballast placed exactly at the CG: CG unchanged
   const T = zero3();
   for (const p of parts) addParallel(T, p.m, tensorFromJ(p.J, p.m / p.V), p.c, C);
+  // optional user CG shift (as if components were relocated); inertia about the CG is kept
+  const cadCom = C.slice();
+  C[0] += r.cgX || 0; C[1] += r.cgY || 0; C[2] += r.cgZ || 0;
 
   // rotors: compute axial inertia about their own spin axes, remove from chassis tensor
   const rotors = {};
@@ -126,7 +129,7 @@ export function buildCadSpec(asset, S) {
 
   return {
     name: 'Your bot', kind: 'cad',
-    mass: M, com: C, principal: pr.principal, frame: pr.frame, tensor: T,
+    mass: M, com: C, cadCom, principal: pr.principal, frame: pr.frame, tensor: T,
     cadMass, structScale, ballast,
     parts: parts.map((p) => ({ key: p.key, m: p.m })),
     colliders, wheels,

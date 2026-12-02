@@ -35,6 +35,7 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a0d00; font-weight: 700; }
 .btn.primary.dim { background: #252b34; border-color: #36404c; color: var(--text); font-weight: 400; }
 .btn.danger { border-color: #6b2b2b; color: #ffb0b0; }
+.btn.sel { padding: 5px 6px; }
 .btn.small { padding: 3px 8px; font-size: 12px; }
 
 /* HUD */

@@ -1,6 +1,6 @@
 // Bot-Sim entry point: wires settings, physics, rendering, input, AI and UI together.
 import RAPIER from './vendor/rapier.mjs';
-import { loadSettings } from './settings.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { Sim } from './sim/sim.js';
 import { Renderer, loadRobotAsset } from './render.js';
 import { Input } from './input.js';
@@ -47,6 +47,7 @@ class App {
     this.renderer.build(this.sim, this.asset);
     this.renderer.camInit = false;
     this.acc = 0;
+    if (this.ui) this.ui.syncTopbar();
     if (this.ui && !this.ui.drawer.classList.contains('hidden')) this.ui.renderDrawer();
   }
 
@@ -58,6 +59,17 @@ class App {
     try { localStorage.setItem('botsim.view', next); } catch (e) { /* */ }
   }
   resetPlayer() { this.sim.player.reset(); }
+  setOpponent(kind) {
+    const M = this.S.match;
+    M.clones = kind === 'clone' || kind === 'all' ? 1 : 0;
+    M.wedges = kind === 'wedge' || kind === 'all' ? 1 : 0;
+    M.drums = kind === 'drum' || kind === 'all' ? 1 : 0;
+    saveSettings(this.S);
+    this.match = { state: 'practice', timeLeft: 0, countdown: 0 };
+    this.ui.hideOverlay();
+    this.rebuild();
+  }
+  setDifficulty(d) { this.S.match.aiDifficulty = d; saveSettings(this.S); }
   togglePause() { this.paused = !this.paused; if (this.paused) this.ui.showOverlay('<h1>PAUSED</h1><p>Press P / Esc or the ▶ button to resume</p>'); else this.ui.hideOverlay(); }
 
   startMatch() {

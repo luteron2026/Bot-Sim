@@ -38,7 +38,16 @@ export class UI {
     this.pauseBtn = el('button', { class: 'btn', title: 'Pause (P / Esc)', onclick: () => app.togglePause() }, '⏸');
     const resetBtn = el('button', { class: 'btn', title: 'Reset your robot (R)', onclick: () => app.resetPlayer() }, '↺ Reset bot');
     const setBtn = el('button', { class: 'btn', title: 'Settings & controller mapping', onclick: () => this.toggleDrawer() }, '⚙ Settings');
-    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.matchBtn, this.pauseBtn, setBtn);
+    // one-click opponent + difficulty pickers
+    const M = this.S.match;
+    const oppNow = this.oppKind();
+    this.oppSel = el('select', { class: 'btn sel', title: 'Computer-controlled opponent', onchange: (e) => app.setOpponent(e.target.value) },
+      [['none', '🤖 No opponent'], ['clone', '🤖 vs Clone'], ['wedge', '🤖 vs Wedge'], ['drum', '🤖 vs Drum'], ['all', '🤖 vs All 3']].map(([v, l]) => el('option', { value: v, selected: v === oppNow }, l)));
+    const d = M.aiDifficulty;
+    const diffNow = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
+    this.diffSel = el('select', { class: 'btn sel', title: 'AI difficulty', onchange: (e) => app.setDifficulty(+e.target.value) },
+      [['0.2', 'Easy'], ['0.5', 'Medium'], ['0.8', 'Hard'], ['1', 'Brutal']].map(([v, l]) => el('option', { value: v, selected: v === diffNow }, l)));
+    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.oppSel, this.diffSel, this.matchBtn, this.pauseBtn, setBtn);
     document.body.append(this.topbar);
 
     // HUD
@@ -57,6 +66,16 @@ export class UI {
     this.drawer = el('div', { class: 'drawer hidden' });
     document.body.append(this.drawer);
     this.renderDrawer();
+  }
+
+  oppKind() {
+    const M = this.S.match;
+    return M.clones + M.wedges + M.drums === 0 ? 'none' : M.clones && M.wedges && M.drums ? 'all' : M.clones ? 'clone' : M.wedges ? 'wedge' : 'drum';
+  }
+  syncTopbar() {
+    if (this.oppSel) this.oppSel.value = this.oppKind();
+    const d = this.S.match.aiDifficulty;
+    if (this.diffSel) this.diffSel.value = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
   }
 
   toggleDrawer(force) {
@@ -140,7 +159,9 @@ export class UI {
       rows.push(['Simulated mass', `${m.value} ${m.unit}`], ['CAD-estimated mass (before matching)', `${cad.value} ${cad.unit}`]);
       if (S.robot.massMatch === 'scale') rows.push(['Structure density scale applied', `×${sp.structScale.toFixed(2)}`]);
       if (sp.ballast > 0) rows.push(['Ballast added at CG', `${(sp.ballast * 1000).toFixed(0)} g`]);
-      rows.push(['CG relative to axle (X left, Y up, Z fwd)', sp.com.map(L).join(', ')]);
+      rows.push(['CG used by physics, from axle (X left, Y up, Z fwd)', sp.com.map(L).join(', ')]);
+      if (sp.cadCom && sp.com.some((v, i) => Math.abs(v - sp.cadCom[i]) > 1e-6)) rows.push(['CG from CAD before your shift', sp.cadCom.map(L).join(', ')]);
+      rows.push(['CG height above floor (level, unloaded tires)', L(sp.com[1] + S.drive.wheelDia / 2)], ['CG ahead of wheel axle', L(sp.com[2])]);
       rows.push(['Chassis principal inertia', sp.principal.map((v) => v.toExponential(2)).join(', ') + ' kg·m²']);
     }
     if (!kind || kind === 'weapon') {
@@ -385,7 +406,7 @@ export class UI {
         <div>Battery current <b>${T.Ibatt.toFixed(1)} A</b> (peak ${r.battDrive.peakI.toFixed(0)} A, min ${r.battDrive.minV.toFixed(2)} V)</div>
         <div>Drive phase current L/R <b>${w.map((x) => x.Im.toFixed(0)).join(' / ')} A</b></div>
         <div>Weapon phase current <b>${r.weapon ? r.weapon.Im.toFixed(0) : 0} A</b> · H = ${T.H.toFixed(2)} N·m·s</div>
-        <div>Wheel load L/R <b>${w.map((x) => x.N.toFixed(0)).join(' / ')} N</b></div>
+        <div>Wheel load L/R <b>${w.map((x) => x.N.toFixed(0)).join(' / ')} N</b> · on wheels <b>${(100 * w.reduce((a, x) => a + x.N, 0) / (r.spec.mass * S.physics.gravity || 1)).toFixed(0)}%</b> (rest on skids/chassis)</div>
         <div>Slip speed L/R <b>${w.map((x) => (x.contact ? x.slip.toFixed(2) : '—')).join(' / ')} m/s</b></div>
         <div>Wheel surface L/R <b>${w.map((x) => this.speedStr(x.w * x.Reff).replace(/<\/?small>/g, '')).join(' / ')}</b></div>
         ${S.drive.thermal ? `<div>Motor temp L/R <b>${w.map((x) => x.temp.toFixed(0)).join(' / ')} °C</b></div>` : ''}

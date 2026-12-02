@@ -349,6 +349,37 @@ export class Renderer {
       m.position.set(t.x, t.y, t.z); m.quaternion.set(q.x, q.y, q.z, q.w);
     }
     this.updateArrows(sim);
+    this.updateCgMarker(sim);
+  }
+
+  updateCgMarker(sim) {
+    const on = this.S.graphics.cgMarker;
+    if (!this.cgMarker) {
+      const g = new THREE.Group();
+      const mat = (c) => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true });
+      // classic quartered CG symbol
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8, (i * Math.PI) / 2, Math.PI / 2), mat(i % 2 ? 0x111111 : 0xffcc00));
+        m.renderOrder = 10; g.add(m);
+      }
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]);
+      this.cgLine = new THREE.Line(lineGeo, new THREE.LineDashedMaterial({ color: 0xffcc00, dashSize: 0.006, gapSize: 0.004, depthTest: false }));
+      this.cgLine.renderOrder = 10;
+      this.cgDot = new THREE.Mesh(new THREE.RingGeometry(0.006, 0.011, 20), mat(0xffcc00));
+      this.cgDot.rotation.x = -Math.PI / 2; this.cgDot.renderOrder = 10;
+      this.cgMarker = g;
+      this.scene.add(g, this.cgLine, this.cgDot);
+    }
+    this.cgMarker.visible = this.cgLine.visible = this.cgDot.visible = on;
+    if (!on) return;
+    const c = sim.player.body.worldCom();
+    this.cgMarker.position.set(c.x, c.y, c.z);
+    const q = sim.player.body.rotation();
+    this.cgMarker.quaternion.set(q.x, q.y, q.z, q.w);
+    this.cgLine.position.set(c.x, c.y, c.z);
+    this.cgLine.scale.set(1, Math.max(0.001, c.y), 1);
+    this.cgLine.computeLineDistances();
+    this.cgDot.position.set(c.x, 0.0008, c.z);
   }
 
   updateArrows(sim) {
