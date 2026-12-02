@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot-Sim: Combat Robot Simulator</title>
+  <meta name="description" content="Physics-based combat robot simulator: horizontal spinner, 8x8 ft cage, controller support.">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./js/vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="loading">
+    <div class="load-box">
+      <div class="brand">BOT-SIM</div>
+      <div id="loading-status">Starting…</div>
+      <div class="muted">Combat robot simulator · 8×8 ft cage</div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

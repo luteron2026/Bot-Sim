@@ -1,0 +1,13 @@
+{
+  "name": "bot-sim-tools",
+  "private": true,
+  "type": "module",
+  "description": "Offline tools for Bot-Sim: converts the robot STEP file into the render mesh, collision hulls and mass-property tables used by the simulator.",
+  "scripts": {
+    "convert": "node convert-step.mjs"
+  },
+  "dependencies": {
+    "meshoptimizer": "^1.3.0",
+    "occt-import-js": "^0.0.23"
+  }
+}
