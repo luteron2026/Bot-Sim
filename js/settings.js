@@ -144,6 +144,7 @@ const SECTIONS = [
       { k: 'wedges', label: 'AI wedge bots', unit: '', def: 0, min: 0, max: 4, step: 1, restart: true },
       { k: 'drums', label: 'AI drum spinners', unit: '', def: 0, min: 0, max: 4, step: 1, restart: true },
       { k: 'clones', label: 'AI clones of your bot', unit: '', def: 0, min: 0, max: 3, step: 1, restart: true },
+      { k: 'blocks', label: 'Show target boxes (wood / steel blocks)', type: 'bool', def: true, restart: true, help: 'Turn off to remove every box from the arena (also: 📦 button in the top bar, or the B key).' },
       { k: 'woodBlocks', label: 'Wood target blocks', unit: '', def: 2, min: 0, max: 12, step: 1, restart: true },
       { k: 'steelBlocks', label: 'Steel target blocks', unit: '', def: 1, min: 0, max: 12, step: 1, restart: true },
       { k: 'aiDifficulty', label: 'AI difficulty (pushover → aggressive)', unit: '', def: 0.5, min: 0, max: 1, step: 0.01 },

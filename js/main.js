@@ -69,6 +69,13 @@ class App {
     this.ui.hideOverlay();
     this.rebuild();
   }
+  toggleBlocks() {
+    this.S.match.blocks = this.S.match.blocks === false;
+    saveSettings(this.S);
+    this.match = { state: 'practice', timeLeft: 0, countdown: 0 };
+    this.ui.hideOverlay();
+    this.rebuild();
+  }
   setDifficulty(d) { this.S.match.aiDifficulty = d; saveSettings(this.S); }
   togglePause() { this.paused = !this.paused; if (this.paused) this.ui.showOverlay('<h1>PAUSED</h1><p>Press P / Esc or the ▶ button to resume</p>'); else this.ui.hideOverlay(); }
 
@@ -98,13 +105,14 @@ class App {
   loop(now) {
     const dtReal = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    const S = this.S, sim = this.sim;
     const cmd = this.input.poll(dtReal);
     const e = cmd.edges;
     if (e.view) this.cycleView();
     if (e.reset) this.resetPlayer();
-    if (e.start) this.startMatch();
+    if (e.start) this.startMatch();   // may rebuild the world...
     if (e.pause) this.togglePause();
+    if (e.blocks) this.toggleBlocks(); // ...so only grab the sim after handling these
+    const S = this.S, sim = this.sim;
 
     const p = sim.player;
     const M = this.match;
@@ -148,7 +156,7 @@ class App {
     for (const ev of sim.events) {
       if (ev.energy > 0.5) this.renderer.emitSparks(ev.pos, Math.min(80, 6 + Math.sqrt(ev.energy) * 1.5), ev.energy, ev.normal);
       if (S.match.hitPopups && ev.energy > (ev.staticHit ? 150 : 15)) this.ui.popup(ev);
-      if (ev.attacker.ai) ev.attacker.ai.onHitGiven(ev.energy);
+      if (ev.attacker.ai) ev.attacker.ai.onHitGiven(ev.energy, ev);
     }
     sim.events.length = 0;
 

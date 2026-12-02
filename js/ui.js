@@ -47,7 +47,8 @@ export class UI {
     const diffNow = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
     this.diffSel = el('select', { class: 'btn sel', title: 'AI difficulty', onchange: (e) => app.setDifficulty(+e.target.value) },
       [['0.2', 'Easy'], ['0.5', 'Medium'], ['0.8', 'Hard'], ['1', 'Brutal']].map(([v, l]) => el('option', { value: v, selected: v === diffNow }, l)));
-    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.oppSel, this.diffSel, this.matchBtn, this.pauseBtn, setBtn);
+    this.blocksBtn = el('button', { class: 'btn', title: 'Show / hide the target boxes (B)', onclick: () => app.toggleBlocks() }, '📦 Boxes');
+    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.oppSel, this.diffSel, this.blocksBtn, this.matchBtn, this.pauseBtn, setBtn);
     document.body.append(this.topbar);
 
     // HUD
@@ -73,6 +74,7 @@ export class UI {
     return M.clones + M.wedges + M.drums === 0 ? 'none' : M.clones && M.wedges && M.drums ? 'all' : M.clones ? 'clone' : M.wedges ? 'wedge' : 'drum';
   }
   syncTopbar() {
+    if (this.blocksBtn) { const on = this.S.match.blocks !== false; this.blocksBtn.textContent = on ? '📦 Boxes: on' : '📦 Boxes: off'; this.blocksBtn.classList.toggle('dim-off', !on); }
     if (this.oppSel) this.oppSel.value = this.oppKind();
     const d = this.S.match.aiDifficulty;
     if (this.diffSel) this.diffSel.value = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
@@ -262,7 +264,7 @@ export class UI {
           el('option', { value: 'tank', selected: ks.mixing === 'tank' }, 'Tank: W/S = left, ↑/↓ = right'))),
       el('div', { class: 'f' }, el('label', { class: 'f-label' }, 'Keyboard throttle'), el('input', { type: 'number', min: 0.1, max: 1, step: 0.05, value: ks.scale, onchange: (e) => { ks.scale = Math.max(0.1, Math.min(1, +e.target.value || 1)); input.save(); } })),
       el('div', { class: 'keys' }, el('div', {}, el('b', {}, 'Space'), ' weapon on/off · ', el('b', {}, '1–9, 0'), ' weapon 10–100% · ', el('b', {}, 'Shift'), ' sharper turns (arcade)'),
-        el('div', {}, el('b', {}, 'V'), ' view · ', el('b', {}, 'R'), ' reset bot · ', el('b', {}, 'X'), ' manual invert · ', el('b', {}, 'Enter'), ' start match · ', el('b', {}, 'P/Esc'), ' pause')));
+        el('div', {}, el('b', {}, 'V'), ' view · ', el('b', {}, 'R'), ' reset bot · ', el('b', {}, 'X'), ' manual invert · ', el('b', {}, 'B'), ' boxes on/off · ', el('b', {}, 'Enter'), ' start match · ', el('b', {}, 'P/Esc'), ' pause')));
   }
 
   wizardBox(p) {

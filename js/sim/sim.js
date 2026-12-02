@@ -71,8 +71,9 @@ export class Sim {
     const rand = rng(1234);
     const IN = 0.0254;
     const blocks = [];
-    for (let i = 0; i < M.woodBlocks; i++) blocks.push({ kind: 'wood', size: [6 * IN, 3.5 * IN, 6 * IN], density: 500, friction: 0.45, restitution: 0.15, color: 0xc8a060 });
-    for (let i = 0; i < M.steelBlocks; i++) blocks.push({ kind: 'steel', size: [4 * IN, 1.5 * IN, 4 * IN], density: 7850, friction: 0.35, restitution: 0.3, color: 0x7a8088 });
+    const showBlocks = M.blocks !== false;
+    for (let i = 0; i < (showBlocks ? M.woodBlocks : 0); i++) blocks.push({ kind: 'wood', size: [6 * IN, 3.5 * IN, 6 * IN], density: 500, friction: 0.45, restitution: 0.15, color: 0xc8a060 });
+    for (let i = 0; i < (showBlocks ? M.steelBlocks : 0); i++) blocks.push({ kind: 'steel', size: [4 * IN, 1.5 * IN, 4 * IN], density: 7850, friction: 0.35, restitution: 0.3, color: 0x7a8088 });
     const placed = [];
     for (const bl of blocks) {
       let x = 0, z = 0;

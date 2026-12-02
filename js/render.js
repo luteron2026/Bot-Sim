@@ -264,7 +264,7 @@ export class Renderer {
     } else if (sp.kind === 'drum') {
       const [W, Hh, L] = sp.size;
       const m = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, L), mat); m.position.set(0, sp.yb + Hh / 2, 0); m.castShadow = m.receiveShadow = true; root.add(m);
-      for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.07, sp.drumZ - L / 2 + 0.02), dark); f.position.set(s * (sp.drumL / 2 + 0.011), sp.yb + 0.035, (L / 2 + sp.drumZ) / 2); f.castShadow = true; root.add(f); }
+      for (const s of [-1, 1]) { const fh = sp.yb + 0.07 - sp.forkBot; const f = new THREE.Mesh(new THREE.BoxGeometry(0.017, fh, sp.drumZ - L / 2 + 0.02), dark); f.position.set(s * (sp.drumL / 2 + 0.011), sp.forkBot + fh / 2, (L / 2 + sp.drumZ) / 2); f.castShadow = true; root.add(f); }
       weapon = new THREE.Group(); weapon.position.set(0, sp.drumY, sp.drumZ);
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(sp.drumR, sp.drumR, sp.drumL, 24), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.9, roughness: 0.3 }));
       drum.rotation.z = Math.PI / 2; drum.castShadow = true; weapon.add(drum);

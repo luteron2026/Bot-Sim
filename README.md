@@ -40,6 +40,26 @@ resets the arena immediately. Press **▶ Start match** (or Enter) for a timed 3
 with a countdown and a result screen. You can also set exact counts of each opponent type
 (up to 4 each) and the fine-grained difficulty slider under **Settings → Match & opponents**.
 
+Every AI opponent runs the same simple attack loop against your robot:
+
+1. **Spin up**: weapon on. It turns to face you and backs away if you come close before its
+   weapon is ready (from about 85 % speed on Easy down to 55 % on Brutal).
+2. **Aim**: it turns in place toward where you *will* be, leading your motion. Steering is a
+   cascaded controller (desired yaw rate → wheel differential with yaw-rate feedback), so it
+   lines up without fishtailing.
+3. **Charge**: full throttle at you, correcting its heading on the way. If you dodge and it
+   overshoots, it goes back to aiming.
+4. **Back off**: after landing a hit (or chewing into a box or wall) it reverses briefly, then
+   repeats.
+
+If a box is in its path it steers around it, and if it gets pinned it reverses out. Difficulty
+scales its top throttle, aim accuracy, target lead, how long it charges, and how soon it
+attacks. The AI drives with the same tank commands you do, so it obeys exactly the same motor,
+traction, battery, and gyro physics. A wedge has no weapon, so it simply shoves.
+
+**Boxes**: the **📦 Boxes** button in the top bar (or the **B** key) removes or restores all the
+wood and steel target blocks. The setting is saved.
+
 ---
 
 ## Connecting your controller
@@ -89,6 +109,7 @@ auto-invert decides.
 | Space | weapon on/off |
 | 1–9, 0 | weapon throttle 10 %–100 % |
 | X | manual invert |
+| B | show / hide the target boxes |
 | V (or C) | toggle camera view |
 | R | reset your robot |
 | Enter | start / end a timed match |

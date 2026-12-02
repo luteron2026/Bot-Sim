@@ -1,135 +1,160 @@
-// Simple but scrappy AI drivers. They output the same tank commands a human would,
-// so they are subject to exactly the same drivetrain / traction physics.
+// AI driver: a simple, aggressive attack loop aimed at the player's robot.
+//
+//   SPIN-UP  weapon on; turn to face the player; back away if the player gets close
+//      ↓ (weapon at attack speed, or no weapon)
+//   AIM      turn in place toward where the player WILL be (lead from its velocity)
+//      ↓ (pointed within tolerance)
+//   CHARGE   full throttle at the player, steering to stay on target
+//      ↓ (landed a hit / missed and overshot / charged too long)
+//   BACK-OFF reverse briefly to re-open distance, then repeat
+//
+// UNSTICK kicks in whenever the bot is pinned (e.g. against a wall) for more than a second.
+// The AI only outputs the same tank commands a human would, so it obeys exactly the same
+// drivetrain, traction, battery and gyro physics.
 import { qrot } from './sim/vec.js';
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class AIDriver {
   constructor(sim, robot, S) {
     this.sim = sim; this.robot = robot; this.S = S;
-    this.state = 'approach';
-    this.timer = 0;
+    this.state = 'spinup';
+    this.t = 0;          // time in current state
     this.stuckT = 0;
     this.cmd = { l: 0, r: 0 };
-    this.lastErr = 0;
-    this.noise = 0;
-    this.noiseT = 0;
-    this.flank = Math.random() < 0.5 ? -1 : 1;
+    this.noise = 0; this.noiseT = 0;
+    this.turnDir = Math.random() < 0.5 ? -1 : 1;
+  }
+
+  set(state) { this.state = state; this.t = 0; }
+
+  // difficulty-dependent parameters (d: 0 = pushover, 1 = brutal)
+  params() {
+    const d = this.S.match.aiDifficulty;
+    return {
+      maxThr: 0.5 + 0.5 * d,
+      aimTol: 0.38 - 0.22 * d,          // rad: how well lined-up before charging
+      ready: 0.85 - 0.3 * d,            // weapon fraction needed before attacking
+      backoff: 0.65 - 0.35 * d,         // s of reverse after a hit
+      lead: 0.3 + 0.7 * d,              // how much it leads a moving target
+      tau: 0.05 - 0.03 * d,             // command smoothing (s)
+      yawMax: 5 + 7 * d,                // rad/s: how fast it is willing to spin to aim
+      noise: (1 - d) * 0.22,            // aim wobble (rad)
+      chargeMax: 1.6 + 1.2 * d,         // s before giving up a charge
+    };
+  }
+
+  weaponFraction() {
+    const r = this.robot;
+    if (!r.weapon || !this.S.match.aiWeapons) return 1;
+    const P = r.P.weapon;
+    const top = (P.kv * Math.max(1, r.battWeapon.V) * 0.9) / P.ratio; // rpm, ~90% of no-load
+    return r.tele.wrpm / Math.max(1, top);
   }
 
   update(dt) {
-    const r = this.robot, S = this.S, d = S.match.aiDifficulty;
-    if (r.disabled) { r.control.left = r.control.right = r.control.weapon = 0; return; }
-    const target = this.pickTarget();
-    const b = r.body, t = b.translation(), q = b.rotation(), v = b.linvel();
-    let fwd = qrot(q, [0, 0, 1]);
-    const fl = Math.hypot(fwd[0], fwd[2]) || 1;
-    fwd = [fwd[0] / fl, 0, fwd[2] / fl];
-    const half = this.sim.arena.half;
-    const maxT = 0.45 + 0.55 * d;
-    const hasWeapon = !!r.weapon && S.match.aiWeapons;
-    const wReady = hasWeapon ? r.tele.wrpm / Math.max(1, this.topRpm()) : 1;
+    const r = this.robot, P = this.params();
+    const target = this.sim.player;
+    const hasWeapon = !!r.weapon && this.S.match.aiWeapons;
     r.control.weapon = hasWeapon ? 1 : 0;
+    if (r.disabled || !target || target.disabled) { this.out(0, 0, dt, P); return; }
+    this.t += dt;
 
-    // aim point (high difficulty flanks around the opponent's weapon)
-    let aim = target ? target.pos : [0, 0, 0];
-    if (target && target.robot && target.robot.weapon && d > 0.55 && this.state === 'approach') {
-      const tf = target.fwd, side = [-tf[2], 0, tf[0]];
-      const dist = Math.hypot(aim[0] - t.x, aim[2] - t.z);
-      const k = Math.min(0.25, dist * 0.3) * (d - 0.5) * 2;
-      aim = [aim[0] + side[0] * k * this.flank - tf[0] * k * 0.5, 0, aim[2] + side[2] * k * this.flank - tf[2] * k * 0.5];
-    }
-    // aim noise, refreshed periodically (lower difficulty = sloppier)
-    this.noiseT -= dt;
-    if (this.noiseT <= 0) { this.noise = (Math.random() * 2 - 1) * (1 - d) * 0.6; this.noiseT = 0.4 + Math.random() * 0.6; }
-
-    const dx = aim[0] - t.x, dz = aim[2] - t.z;
+    // own pose
+    const b = r.body, pos = b.translation(), v = b.linvel(), w = b.angvel();
+    const f3 = qrot(b.rotation(), [0, 0, 1]);
+    const heading = Math.atan2(f3[0], f3[2]);
+    // (auto-invert keeps stick→world turning the same upside-down, so no sign flips needed)
+    const yawRate = w.y;
+    // target pose + lead
+    const tp = target.body.translation(), tv = target.body.linvel();
+    let dx = tp.x - pos.x, dz = tp.z - pos.z;
     const dist = Math.hypot(dx, dz);
-    const dir = [dx / (dist || 1), 0, dz / (dist || 1)];
-    const cy = fwd[2] * dir[0] - fwd[0] * dir[2];
-    const err = Math.atan2(cy, fwd[0] * dir[0] + fwd[2] * dir[2]) + this.noise;
-    const derr = (err - this.lastErr) / dt;
-    this.lastErr = err;
-
-    let fwdCmd = 0, turn = 0;
-    this.timer -= dt;
-    const speed = Math.hypot(v.x, v.z);
-
-    if (this.state === 'retreat') {
-      fwdCmd = -0.7 * maxT; turn = 0.3 * this.flank;
-      if (this.timer <= 0) this.state = 'approach';
-    } else if (this.state === 'unstick') {
-      fwdCmd = -0.8; turn = 0.6 * this.flank;
-      if (this.timer <= 0) this.state = 'approach';
-    } else if (hasWeapon && wReady < 0.55 + 0.25 * (1 - d) && dist < 0.9) {
-      // wait for the weapon: back away / circle
-      fwdCmd = -0.4 * maxT; turn = 0.4 * this.flank;
-    } else {
-      turn = 1.6 * err + 0.08 * derr;
-      const align = Math.max(0, Math.cos(err));
-      fwdCmd = maxT * (Math.abs(err) < 1.1 ? align * align : 0);
-      if (r.kind === 'wedge' && Math.abs(err) < 0.3) fwdCmd = maxT;
-    }
-
-    // wall avoidance: if heading into a nearby wall, steer toward centre
-    const ahead = [t.x + fwd[0] * 0.35, t.z + fwd[2] * 0.35];
-    if (Math.abs(ahead[0]) > half - 0.05 || Math.abs(ahead[1]) > half - 0.05) {
-      if (!target || dist > 0.5) {
-        const c = [-t.x, -t.z], cl = Math.hypot(c[0], c[1]) || 1;
-        const cyw = fwd[2] * (c[0] / cl) - fwd[0] * (c[1] / cl);
-        turn += Math.sign(cyw) * 0.6;
-        fwdCmd *= 0.5;
+    const tLead = Math.min(0.6, dist / 4) * P.lead;
+    dx += tv.x * tLead; dz += tv.z * tLead;
+    // obstacle avoidance: if a box sits on the line to the target, aim beside it instead
+    const aimDist = Math.hypot(dx, dz);
+    if (aimDist > 0.3) {
+      const ux = dx / aimDist, uz = dz / aimDist;
+      let best = null;
+      for (const bl of this.sim.blocks) {
+        const bp = bl.body.translation();
+        const rx = bp.x - pos.x, rz = bp.z - pos.z;
+        const along = rx * ux + rz * uz, side = rx * uz - rz * ux;
+        if (along > 0.05 && along < aimDist - 0.1 && Math.abs(side) < 0.24 && (!best || along < best.along)) best = { along, side, bp };
+      }
+      if (best) {
+        const s = best.side >= 0 ? -1 : 1; // pass on the side away from the box
+        dx = best.bp.x + uz * 0.34 * s - pos.x;
+        dz = best.bp.z - ux * 0.34 * s - pos.z;
       }
     }
+    this.noiseT -= dt;
+    if (this.noiseT <= 0) { this.noise = (Math.random() * 2 - 1) * P.noise; this.noiseT = 0.3 + Math.random() * 0.5; }
+    // heading error: + means the target is to the robot's left (turn left = right wheel faster)
+    const err = wrap(Math.atan2(dx, dz) - heading) + this.noise;
+    const speed = Math.hypot(v.x, v.z);
+    const wf = this.weaponFraction();
 
-    // stuck detection
-    if (Math.abs(fwdCmd) > 0.4 && speed < 0.08) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt);
-    if (this.stuckT > 1.1) { this.state = 'unstick'; this.timer = 0.5 + Math.random() * 0.4; this.stuckT = 0; this.flank *= -1; }
+    // Cascaded steering: heading error -> desired yaw rate -> wheel differential.
+    // Feed-forward (~35 rad/s of spin per unit of differential) + yaw-rate feedback keeps it from
+    // overshooting, because a tank-steered bot can spin far faster than it can stop.
+    const steer = (gain, max) => {
+      const want = Math.max(-P.yawMax, Math.min(P.yawMax, gain * 4.5 * err));
+      return Math.max(-max, Math.min(max, want / 35 + 0.022 * (want - yawRate)));
+    };
+    let fwd = 0, turn = 0;
 
-    turn = Math.max(-1, Math.min(1, turn)) * (0.55 + 0.45 * d);
-    let l = fwdCmd - turn, rr = fwdCmd + turn;
+    switch (this.state) {
+      case 'spinup':
+        turn = steer(0.9, 0.45);
+        if (dist < 0.55) fwd = -0.5 * P.maxThr; // keep distance until the weapon is up to speed
+        if (wf >= P.ready) this.set('aim');
+        break;
+      case 'aim':
+        turn = steer(1.1, 0.55);
+        fwd = Math.abs(err) < 0.8 ? 0.25 * P.maxThr : 0;
+        if (Math.abs(err) < P.aimTol || this.t > 1.5) this.set('charge');
+        break;
+      case 'charge':
+        fwd = P.maxThr;
+        turn = steer(1.4, 0.4);
+        if (Math.abs(err) > 1.3 && dist > 0.35) this.set('aim');        // overshot / target dodged
+        else if (this.t > P.chargeMax) this.set('backoff');               // charged too long
+        break;
+      case 'backoff':
+        fwd = -0.8 * P.maxThr;
+        turn = 0.25 * this.turnDir;
+        if (this.t > P.backoff) this.set(hasWeapon && wf < P.ready ? 'spinup' : 'aim');
+        break;
+      case 'unstick':
+        fwd = -0.9; turn = 0.5 * this.turnDir;
+        if (this.t > 0.45) this.set('aim');
+        break;
+    }
+
+    // stuck: pushing hard but not moving (and not just shoving the player in a corner)
+    if (Math.abs(fwd) > 0.4 && speed < 0.06) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - 2 * dt);
+    const stuckLimit = !hasWeapon && dist < 0.45 ? 2.5 : 1.0; // wedges may legitimately shove for a while
+    if (this.stuckT > stuckLimit && this.state !== 'unstick') { this.set('unstick'); this.stuckT = 0; this.turnDir *= -1; }
+
+    this.out(fwd - turn, fwd + turn, dt, P);
+  }
+
+  out(l, rr, dt, P) {
     const m = Math.max(1, Math.abs(l), Math.abs(rr));
     l /= m; rr /= m;
-    // reaction smoothing (driver latency)
-    const tau = 0.22 - 0.18 * d;
-    const a = Math.min(1, dt / tau);
+    const a = Math.min(1, dt / Math.max(0.01, P ? P.tau : 0.1));
     this.cmd.l += (l - this.cmd.l) * a;
     this.cmd.r += (rr - this.cmd.r) * a;
-    r.control.left = this.cmd.l;
-    r.control.right = this.cmd.r;
+    this.robot.control.left = this.cmd.l;
+    this.robot.control.right = this.cmd.r;
   }
 
-  onHitGiven(energy) {
-    if (energy > 150 && this.robot.weapon) { this.state = 'retreat'; this.timer = 0.35 + (1 - this.S.match.aiDifficulty) * 0.5; this.flank *= -1; }
-  }
-
-  topRpm() {
-    const P = this.robot.P.weapon;
-    return (P.kv * this.robot.battWeapon.p.cells * 3.9) / P.ratio;
-  }
-
-  pickTarget() {
-    const r = this.robot;
-    let best = null, bd = Infinity;
-    const t = r.body.translation();
-    for (const o of this.sim.robots) {
-      if (o === r || o.team === r.team || o.disabled) continue;
-      const u = o.body.translation();
-      const d = Math.hypot(u.x - t.x, u.z - t.z);
-      if (d < bd) { bd = d; best = o; }
-    }
-    if (!best) {
-      // no enemies: go bully the blocks
-      for (const bl of this.sim.blocks) {
-        const u = bl.body.translation();
-        const d = Math.hypot(u.x - t.x, u.z - t.z);
-        if (d < bd) { bd = d; best = { block: bl }; }
-      }
-      if (!best) return null;
-      const u = best.block.body.translation();
-      return { pos: [u.x, u.y, u.z], fwd: [0, 0, 1] };
-    }
-    const u = best.body.translation(), q = best.body.rotation();
-    const f = qrot(q, [0, 0, 1]);
-    const fl = Math.hypot(f[0], f[2]) || 1;
-    return { robot: best, pos: [u.x, u.y, u.z], fwd: [f[0] / fl, 0, f[2] / fl] };
+  // called by the app whenever this robot's weapon lands a hit
+  onHitGiven(energy, ev) {
+    if (energy < 25) return;
+    // hit the player (or chewed into a box/wall): back off, re-aim, go again
+    if (this.state === 'charge' || this.state === 'aim') { this.set('backoff'); this.turnDir *= -1; }
   }
 }
