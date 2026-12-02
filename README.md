@@ -31,14 +31,25 @@ The repo is Pages-ready (it has a `.nojekyll` file and everything is vendored). 
 **Settings → Pages**, choose **Deploy from a branch**, pick the branch and **/ (root)**, then
 open `https://<user>.github.io/<repo>/`.
 
-### Fighting the computer
+### Free drive and matches
 
-Use the **🤖 opponent menu** in the top bar: *No opponent*, *vs Clone* (an AI copy of your
-own spinner with identical physics), *vs Wedge*, *vs Drum* (a vertical drum spinner), or *vs
-All 3*. The difficulty menu next to it goes Easy / Medium / Hard / Brutal. Picking an opponent
-resets the arena immediately. Press **▶ Start match** (or Enter) for a timed 3-minute fight
-with a countdown and a result screen. You can also set exact counts of each opponent type
-(up to 4 each) and the fine-grained difficulty slider under **Settings → Match & opponents**.
+When the page loads you're in **free drive**: just your robot in the cage, for driving
+practice. The **📦 Boxes** button (or **B**) turns the wood and steel target boxes on or off,
+and the choice is saved.
+
+Opponents only appear in a **match**. Choose who to fight in the **⚔ vs** menu (*Clone* of
+your own spinner, *Wedge*, *Drum*, *All 3* robots, or *Boxes*) and a difficulty (Easy /
+Medium / Hard / Brutal). Then press **▶ Start match** (or Enter) for a 3-2-1 countdown and a
+timed fight.
+
+* **vs Boxes** is a timed target session. The boxes never drive anywhere (they only move when
+  you hit them), and the result screen shows your hits, best hit, and total energy delivered.
+* In robot matches the 📦 toggle decides whether boxes are also in the arena as obstacles.
+* When the match ends (time, KO, or ■ End match) the opponents stand down and you get a result
+  table. Use **▶ Rematch** (Enter) or go back with **🚗 Free drive** (F).
+* **Settings → Match & opponents** also has the match length, robots per opponent type
+  (1–4), box counts for free drive and for vs Boxes, the damage model, and a fine-grained
+  difficulty slider.
 
 Every AI opponent runs the same simple attack loop against your robot:
 
@@ -56,9 +67,6 @@ If a box is in its path it steers around it, and if it gets pinned it reverses o
 scales its top throttle, aim accuracy, target lead, how long it charges, and how soon it
 attacks. The AI drives with the same tank commands you do, so it obeys exactly the same motor,
 traction, battery, and gyro physics. A wedge has no weapon, so it simply shoves.
-
-**Boxes**: the **📦 Boxes** button in the top bar (or the **B** key) removes or restores all the
-wood and steel target blocks. The setting is saved.
 
 ---
 
@@ -112,7 +120,8 @@ auto-invert decides.
 | B | show / hide the target boxes |
 | V (or C) | toggle camera view |
 | R | reset your robot |
-| Enter | start / end a timed match |
+| Enter | start / end a match (rematch after one ends) |
+| F | back to free drive |
 | P / Esc | pause |
 
 ---

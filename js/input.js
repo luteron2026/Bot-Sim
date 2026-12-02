@@ -114,6 +114,7 @@ export class Input {
         if (k === 'KeyX') this.kbInvert = !this.kbInvert;
         if (k === 'KeyV' || k === 'KeyC') this.edges.view = true;
         if (k === 'KeyB') this.edges.blocks = true;
+        if (k === 'KeyF') this.edges.free = true;
         if (k === 'KeyR') this.edges.reset = true;
         if (k === 'Enter') this.edges.start = true;
         if (k === 'KeyP' || k === 'Escape') this.edges.pause = true;

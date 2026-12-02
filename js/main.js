@@ -24,7 +24,7 @@ class App {
     let v = 'driver';
     try { v = localStorage.getItem('botsim.view') || 'driver'; } catch (e) { /* */ }
     this.renderer.setView(v);
-    this.match = { state: 'practice', timeLeft: 0, countdown: 0 };
+    this.match = { state: 'free', timeLeft: 0, countdown: 0 }; // start in free drive
     this.paused = false;
     this.acc = 0;
     this.ui = new UI(this);
@@ -40,9 +40,21 @@ class App {
     requestAnimationFrame((t) => this.loop(t));
   }
 
+  // Who/what is in the arena: free drive = just you (+ optional boxes); a match = the chosen opponent.
+  roster() {
+    const M = this.S.match;
+    const boxes = M.blocks !== false;
+    if (this.match.state === 'free') return { opponents: [], boxes, wood: M.woodBlocks, steel: M.steelBlocks };
+    if (M.vs === 'boxes') return { opponents: [], boxes: true, wood: M.vsWood, steel: M.vsSteel };
+    const kinds = M.vs === 'all' ? ['clone', 'wedge', 'drum'] : [M.vs];
+    const opponents = [];
+    for (const k of kinds) for (let i = 0; i < M.oppCount; i++) opponents.push(k);
+    return { opponents, boxes, wood: M.woodBlocks, steel: M.steelBlocks };
+  }
+
   rebuild() {
     if (this.sim) this.sim.destroy();
-    this.sim = new Sim(this.R, this.S, this.asset.json);
+    this.sim = new Sim(this.R, this.S, this.asset.json, this.roster());
     this.ais = this.sim.robots.filter((r) => !r.isPlayer).map((r) => { const a = new AIDriver(this.sim, r, this.S); r.ai = a; return a; });
     this.renderer.build(this.sim, this.asset);
     this.renderer.camInit = false;
@@ -59,20 +71,17 @@ class App {
     try { localStorage.setItem('botsim.view', next); } catch (e) { /* */ }
   }
   resetPlayer() { this.sim.player.reset(); }
-  setOpponent(kind) {
-    const M = this.S.match;
-    M.clones = kind === 'clone' || kind === 'all' ? 1 : 0;
-    M.wedges = kind === 'wedge' || kind === 'all' ? 1 : 0;
-    M.drums = kind === 'drum' || kind === 'all' ? 1 : 0;
-    saveSettings(this.S);
-    this.match = { state: 'practice', timeLeft: 0, countdown: 0 };
-    this.ui.hideOverlay();
-    this.rebuild();
-  }
+  // the opponent only matters for the NEXT match; free drive is unaffected
+  setOpponent(kind) { this.S.match.vs = kind; saveSettings(this.S); this.ui.syncTopbar(); }
   toggleBlocks() {
     this.S.match.blocks = this.S.match.blocks === false;
     saveSettings(this.S);
-    this.match = { state: 'practice', timeLeft: 0, countdown: 0 };
+    this.ui.syncTopbar();
+    if (this.match.state === 'free') this.rebuild(); // in a match it applies next time
+  }
+  freeDrive() {
+    this.match = { state: 'free', timeLeft: 0, countdown: 0 };
+    this.paused = false;
     this.ui.hideOverlay();
     this.rebuild();
   }
@@ -82,19 +91,19 @@ class App {
   startMatch() {
     if (this.match.state === 'countdown' || this.match.state === 'fight') { this.endMatch('Match ended'); return; }
     this.ui.toggleDrawer(false);
-    this.rebuild();
     this.paused = false;
-    this.match = { state: this.S.match.countdown > 0 ? 'countdown' : 'fight', countdown: this.S.match.countdown, timeLeft: this.S.match.duration };
+    this.match = { state: this.S.match.countdown > 0 ? 'countdown' : 'fight', countdown: this.S.match.countdown, timeLeft: this.S.match.duration, vs: this.S.match.vs };
+    this.rebuild();
   }
   endMatch(reason) {
     const M = this.match;
     M.state = 'over';
     const rows = this.sim.robots.map((r) => {
       const [su, sf] = this.S.graphics.units === 'metric' ? ['km/h', 3.6] : ['mph', 2.2369];
-      return `<tr><td>${r.name}</td><td>${r.disabled ? 'KO' : r.health.toFixed(0) + '%'}</td><td>${r.stats.hitsGiven}</td><td>${r.stats.bestHit.toFixed(0)} J</td><td>${(r.stats.maxSpeed * sf).toFixed(1)} ${su}</td><td>${r.tele.mAh.toFixed(0)} mAh</td></tr>`;
+      return `<tr><td>${r.name}</td><td>${r.disabled ? 'KO' : r.health.toFixed(0) + '%'}</td><td>${r.stats.hitsGiven}</td><td>${r.stats.bestHit.toFixed(0)} J</td><td>${(r.stats.energyDealt / 1000).toFixed(1)} kJ</td><td>${(r.stats.maxSpeed * sf).toFixed(1)} ${su}</td><td>${r.tele.mAh.toFixed(0)} mAh</td></tr>`;
     }).join('');
-    this.ui.showOverlay(`<h1>${reason}</h1><table class="summary"><tr><th>Robot</th><th>Health</th><th>Hits</th><th>Best hit</th><th>Top speed</th><th>Used</th></tr>${rows}</table><p>Press Enter / Start for a new match. You can keep driving.</p>`);
-    setTimeout(() => { if (this.match.state === 'over') this.ui.hideOverlay(); }, 6000);
+    this.ui.showOverlay(`<h1>${reason}</h1><table class="summary"><tr><th>Robot</th><th>Health</th><th>Hits</th><th>Best hit</th><th>Total dealt</th><th>Top speed</th><th>Used</th></tr>${rows}</table><p>Enter / ▶ Rematch for another round · F / 🚗 Free drive to go back to driving around</p>`);
+    setTimeout(() => { if (this.match.state === 'over') this.ui.hideOverlay(); }, 8000);
   }
 
   onSettingChanged(sec, k) {
@@ -112,11 +121,13 @@ class App {
     if (e.start) this.startMatch();   // may rebuild the world...
     if (e.pause) this.togglePause();
     if (e.blocks) this.toggleBlocks(); // ...so only grab the sim after handling these
+    if (e.free && this.match.state !== 'free') this.freeDrive();
     const S = this.S, sim = this.sim;
 
     const p = sim.player;
     const M = this.match;
     const frozen = M.state === 'countdown';
+    const aiOff = frozen || M.state === 'over'; // opponents stand down once the match is decided
     p.control.left = frozen ? 0 : cmd.left;
     p.control.right = frozen ? 0 : cmd.right;
     p.control.weapon = frozen ? 0 : cmd.weapon;
@@ -134,7 +145,7 @@ class App {
         if (M.countdown <= 0) { M.state = 'fight'; setTimeout(() => { if (this.match.state === 'fight') this.ui.hideOverlay(); }, 600); }
       }
       for (const a of this.ais) {
-        if (frozen) { a.robot.control.left = a.robot.control.right = a.robot.control.weapon = 0; continue; }
+        if (aiOff) { a.robot.control.left = a.robot.control.right = a.robot.control.weapon = 0; continue; }
         a.update(simDt);
       }
       this.acc += simDt;

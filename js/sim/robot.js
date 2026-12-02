@@ -121,7 +121,7 @@ export class Robot {
     this.disabled = false;
     this.upsideDown = false;
     this.inverted = false;
-    this.stats = { maxSpeed: 0, hitsGiven: 0, hitsTaken: 0, bestHit: 0 };
+    this.stats = { maxSpeed: 0, hitsGiven: 0, hitsTaken: 0, bestHit: 0, energyDealt: 0 };
     this.tele = { speed: 0, wrpm: 0, V: 0, mAh: 0, Idrive: 0, Iweapon: 0, Ibatt: 0 };
     this._loadsDrive = this.wheels.map(() => ({ d: 0, E: 0, R: 1, lim: 1, comp: true, brake: 0 }));
     this._loadW = { d: 0, E: 0, R: 1, lim: 1, comp: false, brake: 0 };

@@ -11,8 +11,13 @@ const BLOCK_GROUPS = groups(G.BODY, 0xffff);
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 export class Sim {
-  constructor(R, S, asset) {
+  /**
+   * @param roster { opponents: ['clone'|'wedge'|'drum', ...], boxes: bool, wood: n, steel: n }
+   *                Defaults to free drive: no opponents, boxes per the saved toggle.
+   */
+  constructor(R, S, asset, roster) {
     this.R = R; this.S = S; this.asset = asset;
+    this.roster = roster || { opponents: [], boxes: S.match.blocks !== false, wood: S.match.woodBlocks, steel: S.match.steelBlocks };
     this.events = [];
     this.time = 0;
     this.bodyOwner = new Map();
@@ -45,10 +50,7 @@ export class Sim {
 
     // opponents
     const M = S.match;
-    const opp = [];
-    for (let i = 0; i < M.clones; i++) opp.push('clone');
-    for (let i = 0; i < M.wedges; i++) opp.push('wedge');
-    for (let i = 0; i < M.drums; i++) opp.push('drum');
+    const opp = this.roster.opponents.slice();
     const tints = [0xd03030, 0x30a0d0, 0x40c040, 0xd0a020, 0xa040d0, 0xe06020, 0x20c0a0, 0xc0c0c0, 0x6060ff, 0xff60a0];
     opp.forEach((kind, i) => {
       const n = opp.length;
@@ -71,9 +73,9 @@ export class Sim {
     const rand = rng(1234);
     const IN = 0.0254;
     const blocks = [];
-    const showBlocks = M.blocks !== false;
-    for (let i = 0; i < (showBlocks ? M.woodBlocks : 0); i++) blocks.push({ kind: 'wood', size: [6 * IN, 3.5 * IN, 6 * IN], density: 500, friction: 0.45, restitution: 0.15, color: 0xc8a060 });
-    for (let i = 0; i < (showBlocks ? M.steelBlocks : 0); i++) blocks.push({ kind: 'steel', size: [4 * IN, 1.5 * IN, 4 * IN], density: 7850, friction: 0.35, restitution: 0.3, color: 0x7a8088 });
+    const showBlocks = this.roster.boxes;
+    for (let i = 0; i < (showBlocks ? this.roster.wood : 0); i++) blocks.push({ kind: 'wood', size: [6 * IN, 3.5 * IN, 6 * IN], density: 500, friction: 0.45, restitution: 0.15, color: 0xc8a060 });
+    for (let i = 0; i < (showBlocks ? this.roster.steel : 0); i++) blocks.push({ kind: 'steel', size: [4 * IN, 1.5 * IN, 4 * IN], density: 7850, friction: 0.35, restitution: 0.3, color: 0x7a8088 });
     const placed = [];
     for (const bl of blocks) {
       let x = 0, z = 0;
@@ -158,6 +160,7 @@ export class Sim {
       ev.target.receiveHit(ev.energy, ev.pos, M.damage, M.jPerHp);
       ev.target.stats.hitsTaken++;
     }
+    if (ev.target && ev.target !== ev.attacker) ev.attacker.stats.energyDealt += ev.energy;
     if (ev.energy > 5) {
       ev.attacker.stats.hitsGiven++;
       ev.attacker.stats.bestHit = Math.max(ev.attacker.stats.bestHit, ev.energy);
