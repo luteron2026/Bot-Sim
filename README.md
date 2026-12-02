@@ -31,6 +31,15 @@ The repo is Pages-ready (it has a `.nojekyll` file and everything is vendored). 
 **Settings → Pages**, choose **Deploy from a branch**, pick the branch and **/ (root)**, then
 open `https://<user>.github.io/<repo>/`.
 
+### Fighting the computer
+
+Use the **🤖 opponent menu** in the top bar: *No opponent*, *vs Clone* (an AI copy of your
+own spinner with identical physics), *vs Wedge*, *vs Drum* (a vertical drum spinner), or *vs
+All 3*. The difficulty menu next to it goes Easy / Medium / Hard / Brutal. Picking an opponent
+resets the arena immediately. Press **▶ Start match** (or Enter) for a timed 3-minute fight
+with a countdown and a result screen. You can also set exact counts of each opponent type
+(up to 4 each) and the fine-grained difficulty slider under **Settings → Match & opponents**.
+
 ---
 
 ## Connecting your controller
@@ -120,6 +129,19 @@ that makes a combat robot behave like one is custom code that runs at a fixed **
 * Rotor inertias are computed from the CAD: weapon bar + pulley + hardware ≈ 6.3·10⁻³ kg·m²
   (1069 g steel bar), plus the 4520 motor bell. Their spin-axis inertia is removed from the
   chassis, because they spin on bearings.
+
+### Centre of gravity
+* The CG used by the physics engine is the mass-weighted centre of every CAD part. Gravity acts
+  there, the chassis rotates about it, and every tire, drive, weapon, and impact force is
+  applied relative to it. With the defaults it sits 0.19" ahead of the axle and 0.19" below
+  it, so the bot rests on both wheels plus the front nut bumper (about 96 % of the weight on
+  the wheels, nose up about 1.9°, because the bumper hangs 0.11" below the wheel bottoms in the
+  CAD).
+* **Robot & mass → CG adjustment** shifts the CG left/right, up/down, or forward/back to try
+  different layouts. Moving it 0.5" forward puts about 12 % of the weight on the front skid;
+  0.5" back tips the bot onto its rear plate.
+* **Graphics & HUD → Show centre-of-gravity marker** draws the CG (through the chassis) and
+  its ground projection. The advanced HUD shows the live percentage of weight on the wheels.
 
 ### Drive train (per side)
 Battery → ESC → BLDC motor → 19:1 gearbox → 4" wheel:

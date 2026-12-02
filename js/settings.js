@@ -18,6 +18,9 @@ const SECTIONS = [
     id: 'robot', label: 'Robot & mass', items: [
       { k: 'massTarget', label: 'Total robot mass', dim: 'mass', def: 15 * LB, min: 0.3, max: 30, step: 0.01, restart: true, help: 'Weight-class mass. How the CAD mass is matched to it is set below.' },
       { k: 'massMatch', label: 'Match CAD to target mass by', type: 'select', def: 'scale', restart: true, options: [['scale', 'Scaling structure densities'], ['ballast', 'Adding ballast at the CG'], ['cad', 'Ignoring target (pure CAD estimate)']] },
+      { k: 'cgX', label: 'CG adjustment: shift left (+) / right (−)', dim: 'small', def: 0, min: -0.05, max: 0.05, step: 0.0005, restart: true, help: 'Moves the centre of gravity from the CAD-computed location (e.g. to try a different battery position). Inertia about the CG is kept.' },
+      { k: 'cgY', label: 'CG adjustment: shift up (+) / down (−)', dim: 'small', def: 0, min: -0.05, max: 0.05, step: 0.0005, restart: true },
+      { k: 'cgZ', label: 'CG adjustment: shift forward (+) / back (−)', dim: 'small', def: 0, min: -0.08, max: 0.08, step: 0.0005, restart: true, help: 'Forward puts more weight on the front skid and the weapon end; back makes the bot sit on its rear and wheelie more.' },
       { k: 'barMaterial', label: 'Weapon bar material', type: 'select', def: 'steel', restart: true, options: [['steel', 'Hardened steel (7850 kg/m³)'], ['titanium', 'Titanium Ti-6Al-4V (4430)'], ['aluminum', 'Aluminum 7075 (2810)'], ['custom', 'Custom density ↓']] },
       { k: 'barDensity', label: 'Custom bar density', dim: 'density', def: 7850, min: 500, max: 20000, step: 10, restart: true },
       { k: 'dAluminum', label: 'Chassis plate density', dim: 'density', def: 2700, min: 500, max: 9000, step: 10, restart: true },
@@ -166,6 +169,7 @@ const SECTIONS = [
       { k: 'sparks', label: 'Sparks', type: 'bool', def: true },
       { k: 'fps', label: 'Show FPS / physics load', type: 'bool', def: false },
       { k: 'advancedHud', label: 'Advanced HUD (currents, temps, slip)', type: 'bool', def: false },
+      { k: 'cgMarker', label: 'Show centre-of-gravity marker', type: 'bool', def: false },
       { k: 'forceArrows', label: 'Debug: tire force arrows', type: 'bool', def: false },
     ],
   },
