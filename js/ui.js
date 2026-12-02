@@ -46,7 +46,7 @@ export class UI {
     const diffNow = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
     this.diffSel = el('select', { class: 'btn sel', title: 'AI difficulty', onchange: (e) => app.setDifficulty(+e.target.value) },
       [['0.2', 'Easy'], ['0.5', 'Medium'], ['0.8', 'Hard'], ['1', 'Brutal']].map(([v, l]) => el('option', { value: v, selected: v === diffNow }, l)));
-    this.blocksBtn = el('button', { class: 'btn', title: 'Boxes in free drive / robot matches on or off (B)', onclick: () => app.toggleBlocks() }, '📦 Boxes');
+    this.blocksBtn = el('button', { class: 'btn', title: 'Boxes in free drive on or off (B)', onclick: () => app.toggleBlocks() }, '📦 Boxes');
     this.freeBtn = el('button', { class: 'btn', title: 'Back to free drive (F)', onclick: () => app.freeDrive() }, '🚗 Free drive');
     const sep = el('span', { class: 'sep' });
     this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.blocksBtn, sep, this.oppSel, this.diffSel, this.matchBtn, this.freeBtn, this.pauseBtn, setBtn);
