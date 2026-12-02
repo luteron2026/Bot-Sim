@@ -43,13 +43,13 @@ class App {
   // Who/what is in the arena: free drive = just you (+ optional boxes); a match = the chosen opponent.
   roster() {
     const M = this.S.match;
-    const boxes = M.blocks !== false;
-    if (this.match.state === 'free') return { opponents: [], boxes, wood: M.woodBlocks, steel: M.steelBlocks };
+    if (this.match.state === 'free') return { opponents: [], boxes: M.blocks !== false, wood: M.woodBlocks, steel: M.steelBlocks };
     if (M.vs === 'boxes') return { opponents: [], boxes: true, wood: M.vsWood, steel: M.vsSteel };
     const kinds = M.vs === 'all' ? ['clone', 'wedge', 'drum'] : [M.vs];
     const opponents = [];
     for (const k of kinds) for (let i = 0; i < M.oppCount; i++) opponents.push(k);
-    return { opponents, boxes, wood: M.woodBlocks, steel: M.steelBlocks };
+    // robot matches: no boxes unless explicitly enabled in settings
+    return { opponents, boxes: !!M.matchBoxes, wood: M.woodBlocks, steel: M.steelBlocks };
   }
 
   rebuild() {
@@ -77,7 +77,7 @@ class App {
     this.S.match.blocks = this.S.match.blocks === false;
     saveSettings(this.S);
     this.ui.syncTopbar();
-    if (this.match.state === 'free') this.rebuild(); // in a match it applies next time
+    if (this.match.state === 'free') this.rebuild(); // the 📦 toggle is for free drive only
   }
   freeDrive() {
     this.match = { state: 'free', timeLeft: 0, countdown: 0 };

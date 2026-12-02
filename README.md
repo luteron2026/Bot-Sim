@@ -44,7 +44,9 @@ timed fight.
 
 * **vs Boxes** is a timed target session. The boxes never drive anywhere (they only move when
   you hit them), and the result screen shows your hits, best hit, and total energy delivered.
-* In robot matches the 📦 toggle decides whether boxes are also in the arena as obstacles.
+* Robot matches have **no boxes** by default: just you against the opponent. To add them as
+  obstacles, turn on *Boxes as obstacles in robot matches* under Settings → Match &
+  opponents. The 📦 toggle only affects free drive.
 * When the match ends (time, KO, or ■ End match) the opponents stand down and you get a result
   table. Use **▶ Rematch** (Enter) or go back with **🚗 Free drive** (F).
 * **Settings → Match & opponents** also has the match length, robots per opponent type
