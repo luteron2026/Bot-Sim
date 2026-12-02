@@ -113,6 +113,8 @@ export class Input {
         if (/^Digit[0-9]$/.test(k)) { const n = +k.slice(5); this.kbLevel = n === 0 ? 1 : n / 10; if (this.kbWeaponOn) this.kbWeapon = this.kbLevel; }
         if (k === 'KeyX') this.kbInvert = !this.kbInvert;
         if (k === 'KeyV' || k === 'KeyC') this.edges.view = true;
+        if (k === 'KeyB') this.edges.blocks = true;
+        if (k === 'KeyF') this.edges.free = true;
         if (k === 'KeyR') this.edges.reset = true;
         if (k === 'Enter') this.edges.start = true;
         if (k === 'KeyP' || k === 'Escape') this.edges.pause = true;

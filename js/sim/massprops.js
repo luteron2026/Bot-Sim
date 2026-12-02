@@ -173,22 +173,24 @@ export function buildWedgeSpec(S) {
 export function buildDrumSpec(S) {
   const m = 12 * 0.45359237;
   const L = 0.27, W = 0.25, Hh = 0.085, R = 1.5 * IN;
-  const yb = -R + 0.005, yt = yb + Hh;
-  const drumR = 0.045, drumL = 0.16, drumZ = L / 2 + 0.03, drumY = yb + 0.045;
+  const yb = -R + 0.006, yt = yb + Hh;
+  // fork skids hang 4.5 mm below the chassis and carry the nose; the drum clears the floor by ~10 mm
+  const forkBot = yb - 0.0045;
+  const drumR = 0.045, drumL = 0.16, drumZ = L / 2 + 0.03, drumY = yb + 0.004 + drumR;
   const pts = [];
   for (const x of [-W / 2, W / 2]) for (const y of [yb, yt]) for (const z of [-L / 2, L / 2]) pts.push(x, y, z);
   // drum forks (one hull per side so the drum itself stays exposed)
-  const fork = (x0, x1) => { const p = []; for (const x of [x0, x1]) for (const y of [yb, yb + 0.07]) for (const z of [L / 2 - 0.01, drumZ + 0.012]) p.push(x, y, z); return Float32Array.from(p); };
+  const fork = (x0, x1) => { const p = []; for (const x of [x0, x1]) for (const y of [forkBot, yb + 0.07]) for (const z of [L / 2 - 0.01, drumZ + 0.012]) p.push(x, y, z); return Float32Array.from(p); };
   const forkL = fork(drumL / 2 + 0.003, drumL / 2 + 0.02), forkR = fork(-drumL / 2 - 0.02, -drumL / 2 - 0.003);
   const drumMass = 1.5;
   const Idrum = 0.75 * drumMass * drumR * drumR;
-  const C = [0, yb + Hh * 0.42, 0.03];
+  const C = [0, yb + Hh * 0.42, 0.0];
   const T = boxInertia(m - drumMass, W, Hh, L);
   // add drum (non-axial part) via parallel axis
   T[4] += drumMass * ((drumZ - C[2]) ** 2) + drumMass * (3 * drumR * drumR + drumL * drumL) / 12;
   T[8] += drumMass * ((drumZ - C[2]) ** 2 + (drumY - C[1]) ** 2) + drumMass * (3 * drumR * drumR + drumL * drumL) / 12;
   const pr = principal(T);
-  const wheels = ['L', 'R'].map((s) => ({ side: s, center: [s === 'L' ? W / 2 - 0.03 : -W / 2 + 0.03, 0, -0.05], radius: R, width: 0.025, inertia: 4e-5, topClip: Infinity }));
+  const wheels = ['L', 'R'].map((s) => ({ side: s, center: [s === 'L' ? W / 2 - 0.03 : -W / 2 + 0.03, 0, -0.03], radius: R, width: 0.025, inertia: 4e-5, topClip: Infinity }));
   return {
     name: 'Drum', kind: 'drum', mass: m, com: C, principal: pr.principal, frame: pr.frame, tensor: T,
     colliders: [
@@ -197,7 +199,7 @@ export function buildDrumSpec(S) {
       { shape: 'hull', points: forkR, role: 'chassis', friction: 0.3, restitution: 0.1 },
       { shape: 'cylinder', axis: 0, center: [0, drumY, drumZ], radius: drumR, halfHeight: drumL / 2, role: 'weapon', friction: 0, restitution: 0.1 },
     ],
-    wheels, size: [W, Hh, L], yb, drumR, drumL, drumZ, drumY,
+    wheels, size: [W, Hh, L], yb, forkBot, drumR, drumL, drumZ, drumY,
     weapon: { kind: 'drum', axis: [1, 0, 0], ref: [0, 0, 1], center: [0, drumY, drumZ], radius: drumR, halfThickness: drumL / 2, I: Idrum, barMass: drumMass, Imotor: 2e-5 },
     weaponParams: { enabled: true, kv: 1000, R: 0.04, I0: 1.5, ratio: 1.6, beltEff: 0.95, escLimit: 100, ramp: 0.3, release: 'coast', brakeStrength: 0.3, complementary: false, dir: 'ccw', aeroW: 60, bearingFric: 0.01, teeth: 2, restitution: 0.3, fullBite: 0.005, impactAngle: 20, dirSign: -1 },
     drive: { kv: 1100, R: 0.07, I0: 0.8, rotorInertia: 4e-6, ratio: 16, gearEff: 0.88, escLimit: 60, neutral: 'brake', dragBrake: 1, complementary: true, ramp: 0, maxThrottle: 1, thermal: false },

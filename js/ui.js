@@ -40,14 +40,16 @@ export class UI {
     const setBtn = el('button', { class: 'btn', title: 'Settings & controller mapping', onclick: () => this.toggleDrawer() }, '⚙ Settings');
     // one-click opponent + difficulty pickers
     const M = this.S.match;
-    const oppNow = this.oppKind();
-    this.oppSel = el('select', { class: 'btn sel', title: 'Computer-controlled opponent', onchange: (e) => app.setOpponent(e.target.value) },
-      [['none', '🤖 No opponent'], ['clone', '🤖 vs Clone'], ['wedge', '🤖 vs Wedge'], ['drum', '🤖 vs Drum'], ['all', '🤖 vs All 3']].map(([v, l]) => el('option', { value: v, selected: v === oppNow }, l)));
+    this.oppSel = el('select', { class: 'btn sel', title: 'Opponent for the next match (press Start match)', onchange: (e) => app.setOpponent(e.target.value) },
+      [['clone', '⚔ vs Clone'], ['wedge', '⚔ vs Wedge'], ['drum', '⚔ vs Drum'], ['all', '⚔ vs All 3'], ['boxes', '⚔ vs Boxes']].map(([v, l]) => el('option', { value: v, selected: v === M.vs }, l)));
     const d = M.aiDifficulty;
     const diffNow = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
     this.diffSel = el('select', { class: 'btn sel', title: 'AI difficulty', onchange: (e) => app.setDifficulty(+e.target.value) },
       [['0.2', 'Easy'], ['0.5', 'Medium'], ['0.8', 'Hard'], ['1', 'Brutal']].map(([v, l]) => el('option', { value: v, selected: v === diffNow }, l)));
-    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.oppSel, this.diffSel, this.matchBtn, this.pauseBtn, setBtn);
+    this.blocksBtn = el('button', { class: 'btn', title: 'Boxes in free drive / robot matches on or off (B)', onclick: () => app.toggleBlocks() }, '📦 Boxes');
+    this.freeBtn = el('button', { class: 'btn', title: 'Back to free drive (F)', onclick: () => app.freeDrive() }, '🚗 Free drive');
+    const sep = el('span', { class: 'sep' });
+    this.topbar = el('div', { class: 'topbar' }, el('div', { class: 'brand' }, 'BOT-SIM'), this.viewBtn, resetBtn, this.blocksBtn, sep, this.oppSel, this.diffSel, this.matchBtn, this.freeBtn, this.pauseBtn, setBtn);
     document.body.append(this.topbar);
 
     // HUD
@@ -68,12 +70,10 @@ export class UI {
     this.renderDrawer();
   }
 
-  oppKind() {
-    const M = this.S.match;
-    return M.clones + M.wedges + M.drums === 0 ? 'none' : M.clones && M.wedges && M.drums ? 'all' : M.clones ? 'clone' : M.wedges ? 'wedge' : 'drum';
-  }
   syncTopbar() {
-    if (this.oppSel) this.oppSel.value = this.oppKind();
+    if (this.blocksBtn) { const on = this.S.match.blocks !== false; this.blocksBtn.textContent = on ? '📦 Boxes: on' : '📦 Boxes: off'; this.blocksBtn.classList.toggle('dim-off', !on); }
+    if (this.oppSel) this.oppSel.value = this.S.match.vs;
+    if (this.diffSel) this.diffSel.disabled = this.S.match.vs === 'boxes';
     const d = this.S.match.aiDifficulty;
     if (this.diffSel) this.diffSel.value = d < 0.35 ? '0.2' : d < 0.65 ? '0.5' : d < 0.9 ? '0.8' : '1';
   }
@@ -262,7 +262,7 @@ export class UI {
           el('option', { value: 'tank', selected: ks.mixing === 'tank' }, 'Tank: W/S = left, ↑/↓ = right'))),
       el('div', { class: 'f' }, el('label', { class: 'f-label' }, 'Keyboard throttle'), el('input', { type: 'number', min: 0.1, max: 1, step: 0.05, value: ks.scale, onchange: (e) => { ks.scale = Math.max(0.1, Math.min(1, +e.target.value || 1)); input.save(); } })),
       el('div', { class: 'keys' }, el('div', {}, el('b', {}, 'Space'), ' weapon on/off · ', el('b', {}, '1–9, 0'), ' weapon 10–100% · ', el('b', {}, 'Shift'), ' sharper turns (arcade)'),
-        el('div', {}, el('b', {}, 'V'), ' view · ', el('b', {}, 'R'), ' reset bot · ', el('b', {}, 'X'), ' manual invert · ', el('b', {}, 'Enter'), ' start match · ', el('b', {}, 'P/Esc'), ' pause')));
+        el('div', {}, el('b', {}, 'V'), ' view · ', el('b', {}, 'R'), ' reset bot · ', el('b', {}, 'X'), ' manual invert · ', el('b', {}, 'B'), ' boxes on/off · ', el('b', {}, 'Enter'), ' start / end match · ', el('b', {}, 'F'), ' free drive · ', el('b', {}, 'P/Esc'), ' pause')));
   }
 
   wizardBox(p) {
@@ -383,7 +383,7 @@ export class UI {
     this.chips.innerHTML = chips.map((c) => `<span>${c}</span>`).join('');
     // timer
     const M = app.match;
-    if (M.state === 'practice') this.timer.innerHTML = '<span class="muted">PRACTICE</span>';
+    if (M.state === 'free') this.timer.innerHTML = '<span class="muted">FREE DRIVE</span>';
     else {
       const tl = Math.max(0, M.timeLeft);
       this.timer.innerHTML = `${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
@@ -416,7 +416,8 @@ export class UI {
     if (S.graphics.fps && frameInfo) this.fps.textContent = `${frameInfo.fps.toFixed(0)} fps · physics ${frameInfo.physMs.toFixed(1)} ms/frame · ${frameInfo.steps} steps`;
     this.viewBtn.textContent = { driver: '🎥 Driver view', top: '🗺 Top view', chase: '🎥 Chase view' }[app.renderer.view];
     this.pauseBtn.textContent = app.paused ? '▶' : '⏸';
-    this.matchBtn.textContent = M.state === 'practice' || M.state === 'over' ? '▶ Start match' : '■ End match';
+    this.matchBtn.textContent = M.state === 'free' ? '▶ Start match' : M.state === 'over' ? '▶ Rematch' : '■ End match';
+    this.freeBtn.style.display = M.state === 'free' ? 'none' : '';
   }
 
   // ------------------------------------------------------------------ overlays / popups
