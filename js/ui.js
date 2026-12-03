@@ -383,12 +383,19 @@ export class UI {
     this.chips.innerHTML = chips.map((c) => `<span>${c}</span>`).join('');
     // timer
     const M = app.match;
-    if (M.state === 'free') this.timer.innerHTML = '<span class="muted">FREE DRIVE</span>';
+    // match clock: only shown once a match has started, always just below the top bar
+    if (M.state === 'free') this.timer.innerHTML = '';
     else {
       const tl = Math.max(0, M.timeLeft);
-      this.timer.innerHTML = `${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
+      const vsName = { clone: 'Clone', wedge: 'Wedge', drum: 'Drum', all: 'All 3', boxes: 'Boxes' }[M.vs] || '';
+      const label = M.state === 'countdown' ? 'Get ready' : M.state === 'over' ? 'Final' : 'Match';
+      const html = `<div class="t-label">${label}${vsName ? ' · vs ' + vsName : ''}</div><div class="t-time">${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}</div>`;
+      if (html !== this.timerHtml) { this.timer.innerHTML = html; this.timerHtml = html; }
       this.timer.classList.toggle('low', tl < 10 && M.state === 'fight');
+      this.timer.classList.toggle('over', M.state === 'over');
+      this.timer.style.top = Math.round(this.topbar.getBoundingClientRect().bottom + 8) + 'px';
     }
+    if (M.state === 'free') this.timerHtml = '';
     // health bars
     const dm = S.match.damage;
     if (dm !== 'off') {

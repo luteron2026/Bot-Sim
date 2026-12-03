@@ -42,6 +42,8 @@ your own spinner, *Wedge*, *Drum*, *All 3* robots, or *Boxes*) and a difficulty 
 Medium / Hard / Brutal). Then press **▶ Start match** (or Enter) for a 3-2-1 countdown and a
 timed fight.
 
+* Once a match starts, a **match clock** appears just below the top bar, showing time left and
+  who you're fighting. It turns red in the last 10 s and stays up showing the final time.
 * **vs Boxes** is a timed target session. The boxes never drive anywhere (they only move when
   you hit them), and the result screen shows your hits, best hit, and total energy delivered.
 * Robot matches have **no boxes** by default: just you against the opponent. To add them as
