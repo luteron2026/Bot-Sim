@@ -4,6 +4,7 @@ import { buildCadSpec, buildWedgeSpec, buildDrumSpec } from './massprops.js';
 import { FLOORS } from '../settings.js';
 
 const FLOOR_GROUPS = groups(G.FLOOR, 0xffff);
+const SCREW_GROUPS = groups(G.SCREW, G.SCREW); // ray-cast only (see G.SCREW)
 const WALL_GROUPS = groups(G.WALL, 0xffff);
 const BLOCK_GROUPS = groups(G.BODY, 0xffff);
 
@@ -88,7 +89,7 @@ export class Sim {
       const body = this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, bl.size[1] / 2 + 0.003, z).setRotation((() => { const a = rand() * Math.PI; return { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }; })()).setCcdEnabled(false));
       const col = this.world.createCollider(R.ColliderDesc.cuboid(bl.size[0] / 2, bl.size[1] / 2, bl.size[2] / 2).setDensity(bl.density)
         .setFriction(bl.friction).setFrictionCombineRule(R.CoefficientCombineRule.Min)
-        .setRestitution(bl.restitution).setRestitutionCombineRule(R.CoefficientCombineRule.Max)
+        .setRestitution(bl.restitution).setRestitutionCombineRule(R.CoefficientCombineRule.Min)
         .setCollisionGroups(BLOCK_GROUPS).setSolverGroups(BLOCK_GROUPS), body);
       const obj = { kind: 'block', type: bl.kind, body, size: bl.size, color: bl.color, collider: col };
       this.bodyOwner.set(body.handle, obj);
@@ -106,8 +107,17 @@ export class Sim {
     const lip = A.seams ? A.seamLip : 0;
     const ext = half + 0.3;
     // two 4x8 sheets (seam along the Z axis at x = 0); the east sheet sits `lip` higher
-    floorCol(R.ColliderDesc.cuboid(ext / 2, 0.05, ext).setTranslation(-ext / 2, -0.05, 0));
-    floorCol(R.ColliderDesc.cuboid(ext / 2, 0.05, ext).setTranslation(ext / 2, -0.05 + lip, 0));
+    // One continuous base slab (no internal edges for hulls to snag on)...
+    floorCol(R.ColliderDesc.cuboid(ext, 0.05, ext).setTranslation(0, -0.05, 0));
+    // ...and the east sheet sitting `lip` proud, its seam edge a gentle chamfer (real sheet edges are
+    // eased; a razor-sharp 1 mm step makes the contact solver kick sliding robots into the air).
+    if (lip > 0) {
+      // ramp face starts 4 mm below the surface 2 cm west of the seam and reaches full height
+      // 6 cm east of it (~3.6°), so it meets the slab as a shallow crease, never a corner
+      const pts = [];
+      for (const z of [-ext, ext]) pts.push(-0.02, -0.004, z, 0.06, lip, z, ext, lip, z, ext, -0.004, z);
+      floorCol(R.ColliderDesc.convexHull(Float32Array.from(pts)));
+    }
     const screws = [];
     if (A.screws) {
       const sp = A.screwSpacing, h = A.screwHeight, rr = 0.0055;
@@ -115,7 +125,7 @@ export class Sim {
         const top = x > 0 ? lip : 0;
         screws.push([x, top, z]);
         w.createCollider(R.ColliderDesc.roundCylinder(Math.max(1e-4, h / 2 - h * 0.35), rr - h * 0.7, h * 0.7).setTranslation(x, top + h / 2, z).setFriction(0.5)
-          .setFrictionCombineRule(R.CoefficientCombineRule.Multiply).setRestitution(0.2).setCollisionGroups(FLOOR_GROUPS).setSolverGroups(FLOOR_GROUPS), fix);
+          .setFrictionCombineRule(R.CoefficientCombineRule.Multiply).setRestitution(0.2).setCollisionGroups(SCREW_GROUPS).setSolverGroups(SCREW_GROUPS), fix);
       };
       const n = Math.floor((2 * half - 0.12) / sp);
       const start = -((n * sp) / 2);
@@ -127,7 +137,7 @@ export class Sim {
       }
     }
     const wallCol = (d, rest = A.wallRestitution, fric = A.wallFriction) => w.createCollider(d.setFriction(fric).setFrictionCombineRule(R.CoefficientCombineRule.Min)
-      .setRestitution(rest).setRestitutionCombineRule(R.CoefficientCombineRule.Max).setCollisionGroups(WALL_GROUPS).setSolverGroups(WALL_GROUPS), fix);
+      .setRestitution(rest).setRestitutionCombineRule(R.CoefficientCombineRule.Min).setCollisionGroups(WALL_GROUPS).setSolverGroups(WALL_GROUPS), fix);
     const th = 0.05;
     wallCol(R.ColliderDesc.cuboid(half + th, Hh / 2, th / 2).setTranslation(0, Hh / 2, half + th / 2));
     wallCol(R.ColliderDesc.cuboid(half + th, Hh / 2, th / 2).setTranslation(0, Hh / 2, -half - th / 2));

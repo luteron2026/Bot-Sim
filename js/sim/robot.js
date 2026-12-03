@@ -16,14 +16,16 @@
 import { add, sub, scale, dot, cross, len, qrot, qmul, qaxis, m3mulv, m3inv, clamp } from './vec.js';
 import { Battery, KV2KE, ramp } from './powertrain.js';
 
-export const G = { FLOOR: 1, WALL: 2, BODY: 4, WHEEL: 8, WEAPON: 16 };
+// SCREW: floor screw heads. Only the tire ray-casts feel them (through tire compliance); rigid
+// hulls sliding over 0.8 mm domes would otherwise get unphysical diagonal contact kicks.
+export const G = { FLOOR: 1, WALL: 2, BODY: 4, WHEEL: 8, WEAPON: 16, SCREW: 32 };
 export const groups = (member, filter) => (((member & 0xffff) << 16) | (filter & 0xffff)) >>> 0;
 const ROLE_GROUPS = {
   chassis: groups(G.BODY, G.FLOOR | G.WALL | G.BODY | G.WHEEL | G.WEAPON),
   wheel: groups(G.WHEEL, G.WALL | G.BODY | G.WHEEL | G.WEAPON),
   weapon: groups(G.WEAPON, G.FLOOR | G.WALL | G.BODY | G.WHEEL | G.WEAPON),
 };
-const RAY_GROUPS = groups(0xffff, G.FLOOR | G.WALL | G.BODY);
+const RAY_GROUPS = groups(0xffff, G.FLOOR | G.WALL | G.BODY | G.SCREW);
 const TAU = Math.PI * 2;
 
 function invInertia3(b) {
@@ -82,7 +84,7 @@ export class Robot {
       } else if (c.shape === 'cuboid') d = R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.center[0], c.center[1], c.center[2]);
       if (!d) { console.warn('collider failed', c); continue; }
       d.setDensity(0).setFriction(c.friction).setFrictionCombineRule(R.CoefficientCombineRule.Min)
-        .setRestitution(c.restitution).setRestitutionCombineRule(R.CoefficientCombineRule.Max)
+        .setRestitution(c.restitution).setRestitutionCombineRule(R.CoefficientCombineRule.Min) // the softer surface (TPU bumpers) dominates
         .setCollisionGroups(ROLE_GROUPS[c.role]).setSolverGroups(ROLE_GROUPS[c.role]);
       const col = sim.world.createCollider(d, this.body);
       col.userRole = c.role;
@@ -190,7 +192,10 @@ export class Robot {
       mem.seen = now;
       if (!crossed) continue;
 
-      const bite = Math.max(vclose, mem.v0) * (P2 / Math.abs(wrel)) + 0.0003;
+      // Bite = how far the target moved into the tooth path since the previous tooth passed.
+      // No closing motion = no bite: a tooth merely brushing a wall/floor doesn't throw the robot.
+      const bite = Math.max(vclose, mem.v0) * (P2 / Math.abs(wrel));
+      if (bite <= 1e-5) { mem.v0 = 0; continue; }
       mem.v0 = 0;
       const fb = Math.min(1, bite / this.P.weapon.fullBite);
       const sgn = Math.sign(wrel);
@@ -214,7 +219,11 @@ export class Robot {
       const arm = dot(cross(sub(P, C), nI), a);
       const invS = 1 / myM + dot(rsxn, m3mulv(Wself, rsxn)) + (arm * arm) / Ieff;
       const e = this.P.weapon.restitution;
-      const Jm = (fb * (1 + e) * vrel) / (invT + invS);
+      // Rigid-body impulse is the upper bound (tooth stays engaged until the relative motion
+      // reverses = rotor nearly stops). Real hits end early as the tooth glances/slips off and the
+      // bar, bearings and armour flex; `transfer` is the fraction of that bound actually delivered.
+      const transfer = this.P.weapon.transfer ?? this.sim.S.weapon.transfer ?? 1;
+      const Jm = (transfer * fb * (1 + e) * vrel) / (invT + invS);
       const Jv = scale(nI, Jm);
 
       // apply
@@ -338,7 +347,10 @@ export class Robot {
           const vh = sub(add(v, cross(W, sub(h, com))), vo);
           const ddot = -dot(vh, nrm);
           const kInv = s > 0 && wl.invK !== undefined ? wl.invK : 1; // inverted-side tread softness
-          const N = Math.max(0, kInv * (kr * delta + cr_ * ddot));
+          // Tire normal force. The soft tread bottoms out (~8 mm), beyond which the force can't keep
+          // climbing like an ideal spring; the cap stops sudden geometry overlaps (landing at an odd
+          // angle, an obstacle sliding under the wheel) from firing the robot into the air.
+          const N = Math.min(kInv * kr * 0.012 + 150, Math.max(0, kInv * (kr * Math.min(delta, 0.008) + cr_ * Math.max(-1.5, Math.min(1.5, ddot)))));
           // tire frame
           let lat = sub(a, scale(nrm, dot(a, nrm)));
           const ll = len(lat);

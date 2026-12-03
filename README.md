@@ -215,12 +215,20 @@ Battery → ESC → BLDC motor → 19:1 gearbox → 4" wheel:
   pack (≈10,400 rpm at nominal voltage). The motor reaction torque **twists the chassis** during
   spin-up.
 * **Impacts** use a tooth-pass model. A hit only happens when a tooth sweeps past the contact
-  point. **Bite depth** is closing speed × time between teeth, and a full hit needs a
-  configurable bite depth. The impulse is the rigid-body impulse between the tooth, the
-  target (mass and inertia at the contact point), your chassis (recoil), and the rotor's
-  effective mass, with restitution and an impact-face angle. Energy comes out of the rotor (you
-  see the rpm drop) and goes into the target and into recoil. Hitting walls or the floor
-  launches your bot.
+  point. **Bite depth** is how far the target moved into the tooth path since the previous
+  tooth (closing speed × time between teeth). With no closing motion there is no bite, so a
+  bar brushing a wall doesn't throw the robot. A full hit needs a configurable bite depth.
+* The impulse starts from the rigid-body impulse between the tooth, the target (mass and
+  inertia at the contact point), your chassis (recoil), and the rotor's effective mass, with
+  restitution (0.1 by default: steel into armor is mostly plastic) and an impact-face angle.
+  That rigid-body value is an upper bound: it stops the weapon almost dead every time. Real
+  hits end early, because the tooth glances off and the bar and armor flex. So a full-bite hit
+  delivers an **impact transfer efficiency** fraction of it (0.45 by default, an estimate;
+  1.0 gives the theoretical maximum).
+* With the defaults, a full-bite hit costs the weapon about 25–30% of its rpm. It sends a 15 lb
+  target off at about 1.5–3 m/s (3–7 mph), and robots rarely leave the floor by more than
+  20–40 cm. Energy comes out of the rotor (you see the rpm drop) and goes into the target and
+  into recoil. A full bite on a wall or the floor still kicks your own bot hard.
 
 ### Gyroscopics
 * All spinning parts (weapon bar, motor bell, wheels, drive-motor rotors) contribute angular
@@ -241,7 +249,17 @@ Battery → ESC → BLDC motor → 19:1 gearbox → 4" wheel:
 8 × 8 ft cage with polycarbonate walls, a steel frame, an optional roof, and a steel kick rail.
 The floor is **plywood** by default: two 4 × 8 sheets with a raised seam lip and domed screw
 heads along the seam and perimeter. Steel, HDPE, and polycarbonate floors are also available.
-Wall restitution and friction are adjustable.
+Wall restitution and friction are adjustable. Contact bounciness uses the softer of the two
+surfaces, so your TPU bumpers soak up wall hits.
+
+How the floor details are modelled (to avoid physics-engine artifacts):
+* The floor is one continuous slab. The proud sheet's seam edge is a gentle ~3.6° chamfer
+  rather than a razor-sharp 1 mm step, which made the contact solver kick sliding robots into
+  the air.
+* Screw heads are felt **by the tires only**, through their compliance. Rigid chassis skids
+  slide over them.
+* The tire normal force is capped where the soft tread bottoms out, so landing at an odd angle
+  can't fire the robot off its wheels.
 
 ---
 
@@ -254,7 +272,7 @@ else applies live.
 |---|---|
 | Robot & mass | target mass, how to match it, bar material (steel/Ti/Al/custom), every density and component mass, inverted-drive mode. Shows the computed CG, inertia, and weapon energy. |
 | Drive train | KV, resistance, no-load current, rotor inertia, ratio, gear efficiency, wheel diameter, ESC limit, brake/coast, drag brake, complementary PWM, ramp, endpoints, thermal model |
-| Weapon | enable, KV, resistance, belt ratio and efficiency, ESC limit, soft start, coast/brake, spin direction, aero loss, bearing drag, tooth count, restitution, bite depth, impact angle, MOI override |
+| Weapon | enable, KV, resistance, belt ratio and efficiency, ESC limit, soft start, coast/brake, spin direction, aero loss, bearing drag, tooth count, **impact transfer efficiency**, restitution, bite depth, impact angle, MOI override |
 | Battery | parallel/separate packs, S count, pack count, capacity, IR per cell, wiring resistance, start voltage, polarization, LVC |
 | Tires & traction | static/sliding µ, Stribeck speed, radial stiffness and damping, bristle parameters, slip and cornering stiffness, rolling resistance, tire growth |
 | Arena | size, wall height, roof, floor surface, dust, seams, seam lip, screws (height, spacing), kick rail, wall restitution and friction |
