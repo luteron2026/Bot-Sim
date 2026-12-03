@@ -51,9 +51,13 @@ canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .hud .row { display: flex; gap: 8px; align-items: baseline; font-family: var(--mono); }
 .hud .row label { width: 78px; font-family: system-ui; }
 .hud .row em { color: var(--muted); font-style: normal; font-size: 12px; }
-.timer { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); font: 800 34px var(--mono); text-shadow: 0 2px 8px #000; z-index: 4; pointer-events: none; }
-.timer .muted { font-size: 14px; letter-spacing: 3px; }
-.timer.low { color: var(--warn); }
+.timer { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 9; pointer-events: none; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 18px 6px; min-width: 150px; }
+.timer:empty { display: none; }
+.timer .t-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.timer .t-time { font: 800 38px/1.05 var(--mono); text-shadow: 0 2px 8px #000; }
+.timer.low .t-time { color: var(--warn); }
+.timer.over .t-time { color: var(--muted); }
 .chips { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; z-index: 5; pointer-events: none; }
 .chips span { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
 .hpbars { position: fixed; top: 110px; left: 12px; z-index: 5; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
