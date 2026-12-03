@@ -66,14 +66,14 @@ export class Battery {
         L.Im = motorCurrent(L, V);
         const unlimited = L.mode === 'lin';
         if (unlimited) { A += (L.d * L.d) / L.R; B += (-L.d * L.E) / L.R; }
-        else B += L.d * L.Im;
+        else B += battDuty(L, V) * L.Im;
       }
       const Vn = Math.max(0, (Voc - Ri * B) / (1 + Ri * A));
       if (Math.abs(Vn - V) < 1e-4) { V = Vn; break; }
       V = Vn;
     }
     let Ib = auxCurrent;
-    for (const L of loads) { L.Im = motorCurrent(L, V); L.Ib = L.d * L.Im; Ib += L.Ib; }
+    for (const L of loads) { L.Im = motorCurrent(L, V); L.Ib = battDuty(L, V) * L.Im; Ib += L.Ib; }
     this.V = V;
     this.I = Ib;
     return V;
@@ -111,6 +111,15 @@ function motorCurrent(L, V) {
   const c = clampI(L, I);
   if (c !== I) L.mode = 'lim';
   return c;
+}
+// Effective duty seen by the battery. When the ESC current-limits, it does so by reducing the
+// PWM duty, so the battery supplies only the motor's electrical power (I²R + E·I), not d·I.
+function battDuty(L, V) {
+  if (L.mode === 'lin') return L.d;
+  if (L.mode !== 'lim' || V < 0.5) return 0;
+  const d = (L.Im * L.R + L.E) / V;
+  const lim = Math.abs(L.d);
+  return d > lim ? lim : d < -lim ? -lim : d;
 }
 function clampI(L, I) { return I > L.lim ? L.lim : I < -L.lim ? -L.lim : I; }
 
